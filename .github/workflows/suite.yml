@@ -1,0 +1,44 @@
+name: Run Learning Lenses
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      model:
+        description: Public Hugging Face causal model that fits on a CPU runner
+        required: true
+        default: EleutherAI/pythia-14m
+
+permissions:
+  contents: read
+
+jobs:
+  suite:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    env:
+      MODEL_ID: ${{ inputs.model || 'EleutherAI/pythia-14m' }}
+      OMP_NUM_THREADS: 2
+      TOKENIZERS_PARALLELISM: "false"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install CPU backend and suite
+        run: |
+          python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install '.[hf]'
+      - name: Check the measurement code
+        run: python -m unittest discover -s tests -v
+      - name: Score the model
+        run: learning-lenses run -- "$MODEL_ID"
+      - name: Show a saved prediction
+        if: env.MODEL_ID == 'EleutherAI/pythia-14m'
+        run: learning-lenses inspect
+      - uses: actions/upload-artifact@v4
+        with:
+          name: learning-lenses-results
+          path: results/learning-lenses.json
+          if-no-files-found: error
