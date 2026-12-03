@@ -2,11 +2,15 @@
 
 Learning Lenses is a small extension to the [EleutherAI Language Model Evaluation Harness](https://github.com/EleutherAI/lm-evaluation-harness). It uses the harness to score predictions and provides tools for constructing, auditing, and comparing the evidence behind those predictions. The examples came from controlled experiments on contextual recall, generalization, class relevance, and two-link composition.
 
+Frank Kuehnel’s accompanying paper, *Towards a macroscopic science of learning*, explains how changing the evidence in a question can reveal what a model uses to answer it. [Read the paper (PDF)](paper/main.pdf) · [LaTeX source](paper/main.tex) · [Replay the location experiment](paper/README.md#replay-the-location-comparison)
+
 ## Run the suite on your model
 
-From a clone of this project, in the directory containing `pyproject.toml`, create a Python 3.12 environment and install the Hugging Face backend:
+Clone the repository, create a Python 3.12 environment, and install the Hugging Face backend.
 
 ```sh
+git clone https://github.com/sigmapointlabs/learning-lenses.git
+cd learning-lenses
 python3.12 -m venv .venv
 source .venv/bin/activate
 python -m pip install '.[hf]'
@@ -14,7 +18,7 @@ learning-lenses run EleutherAI/pythia-14m
 learning-lenses inspect
 ```
 
-You can also fork the standalone repository and choose **Actions → Run Learning Lenses → Run workflow**. Enter a public Hugging Face model that fits on a CPU runner. Open the scoring step for the paired results and download the `learning-lenses-results` artifact to inspect the individual predictions.
+With workflow access, you can also choose **Actions → Run Learning Lenses → Run workflow**. Enter a public Hugging Face model that fits on a CPU runner. Open the scoring step for the paired results and download the `learning-lenses-results` artifact to inspect the individual predictions.
 
 The first run downloads a small pretrained causal language model and scores it on CPU. Substitute a Hugging Face model ID or a local checkpoint directory. Use `--revision` to select a checkpoint and `--device cuda` to run on a GPU. The two default worlds use a fixed seed so two models can see the same cases when their tokenizers support the same aliases. The quick run keeps the first query for each symbolic operation, and the first location question per world, with their matched prompts. It is meant for inspection. The full experiment builders and their larger panels are available below.
 

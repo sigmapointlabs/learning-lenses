@@ -12,6 +12,9 @@ license = "Apache-2.0"
 license-files = ["LICENSE"]
 dependencies = ["numpy>=1.24"]
 
+[project.urls]
+Repository = "https://github.com/sigmapointlabs/learning-lenses"
+
 [project.optional-dependencies]
 harness = ["lm-eval>=0.4.9,<0.5"]
 hf = ["lm-eval[hf]>=0.4.9,<0.5"]

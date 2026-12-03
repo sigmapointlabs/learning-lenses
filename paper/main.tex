@@ -1,0 +1,270 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=2.25cm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern,microtype,amsmath,amssymb}
+\usepackage{graphicx,placeins,xcolor,booktabs}
+\usepackage[font=small,labelfont=bf]{caption}
+\usepackage[hidelinks]{hyperref}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{.45em}
+\setlength{\textfloatsep}{11pt plus 3pt minus 3pt}
+\setlength{\intextsep}{10pt plus 3pt minus 3pt}
+\setlength{\emergencystretch}{2em}
+\renewcommand{\topfraction}{.91}
+\renewcommand{\bottomfraction}{.85}
+\renewcommand{\textfraction}{.08}
+\renewcommand{\floatpagefraction}{.8}
+\hypersetup{pdftitle={Towards a macroscopic science of learning},pdfauthor={Frank Kuehnel}}
+\newcommand{\E}{\mathbb E}
+\definecolor{cardred}{HTML}{A53A3A}
+\definecolor{cardblue}{HTML}{28669A}
+\definecolor{cardgreen}{HTML}{36794C}
+\newcommand{\redcard}[1]{\text{\textcolor{cardred}{red}}\,#1}
+\newcommand{\bluecard}[1]{\text{\textcolor{cardblue}{blue}}\,#1}
+\newcommand{\greencard}[1]{\text{\textcolor{cardgreen}{green}}\,#1}
+\title{\textbf{Towards a macroscopic science of learning}\\[.4em]\large Investigative distributions and the measurement of predictive capabilities}
+\author{Frank Kuehnel}
+\date{2 December 2026\\Private discussion draft}
+\begin{document}
+\maketitle
+\begin{abstract}
+This investigation began with arithmetic compression. The fundamental relationship between probabilistic prediction and coding length gives us a precise instrument for measuring predictive performance in bits. But what does an improvement in prediction actually tell us about what a machine has learned?
+
+This methodological note asks how to use that instrument to investigate learning. An investigator constructs a collection of problems, specifies which outcomes are possible, and varies one piece of evidence at a time. We measure the probability assigned to the answer and to the groups of outcomes to which it belongs. Repeating those measurements on the same problems at successive checkpoints lets us ask when the machine becomes more responsive to particular evidence.
+
+Consider a machine presented with a collection of simple reasoning problems, each with one of four locations as its answer. Over a training interval, its accuracy on these same problems remains unchanged, yet the geometric mean probability it assigns to the correct answers almost doubles. Our measurements reveal that nearly all of this improvement comes from assigning more probability to permissible locations, with no resolved improvement in distinguishing the correct one among them. Better prediction, in this instance, does not establish better reasoning.
+
+Experiments on successive training checkpoints of Pythia and OLMo illustrate what we can learn from these measurements, and where they fail. Different predictive responses develop on different trajectories, but their timing varies across training realizations and can depend strongly on the presentation of the information. These examples motivate \texttt{learning-lenses}, a small test suite that readers can run on a model of their choice. It saves the questions, the answers the model could have given and the probabilities it assigned to them.
+\end{abstract}
+
+\section{From measuring prediction to investigating learning}
+
+\subsection{Prediction and compression: where this began}
+I came to the question of learning through a rather practical investigation: how much arithmetic does a prediction machine actually need? We experimented with removing arithmetic from a small neural network and used arithmetic coding to measure how many bits the machine needed to describe a sequence it had not previously encountered.
+
+The connection between prediction and compression is fundamental. If a machine assigns probability $1/2$ to an observation, an ideal code requires one bit to describe it; if the probability is $1/8$, it requires three. A good prediction leaves little information to be supplied.
+
+This relates naturally to Kolmogorov's notion of information: the length of the shortest program capable of reproducing an observation. With a probabilistic predictor, we can describe an observation in two parts: the description of the predictor itself and the information still needed to recover the observation. The better the predictor captures the underlying regularities, the shorter this second description becomes~\cite{rissanen78,deletang}.
+
+What I particularly like about this instrument is that it does not care how the probabilities were produced. We can compare entirely different computational machines in the same units without understanding their internal machinery. What began as an investigation into the arithmetic of prediction thus led me to a rather different question: what can prediction tell us about learning?
+
+\subsection{Remembering the dots and connecting them}
+Imagine teaching a machine a little game with cards carrying a colour and a number. There is an operation $A$, whose effect we illustrate without telling the machine the rule:
+\[
+\begin{array}{rcl@{\qquad}rcl@{\qquad}rcl}
+(\redcard{2}) &\xrightarrow{A}& (\redcard{4}) &
+(\bluecard{3}) &\xrightarrow{A}& (\bluecard{6}) &
+(\redcard{4}) &\xrightarrow{A}& (\redcard{8}).
+\end{array}
+\]
+If we ask what $A$ does to a blue card numbered 3, the machine might answer with a blue card numbered 6 simply by recalling the second example. Nothing more is required. We can also ask after introducing unrelated observations to find out whether the original association is still accessible. This is what I mean here by \emph{retention}: recovering information that was supplied. When the observations are given in a prompt, we are investigating in-context retention, not necessarily the acquisition of knowledge in the weights of the machine.
+
+But what happens if we ask about a green card numbered 7? The answer, a green card numbered 14, has never been given. The machine may have recognized that $A$ doubles the number without changing the colour. A table of a hundred multiplication examples contains a hundred answers; a rule for multiplication can generate answers for an enormous number of previously unseen examples. The rule makes information productive. This is the distinction I would like to capture with \emph{generalization}: a relationship observed in one set of instances remains useful in another.
+
+Can we go a step further? Suppose we give the machine a translation legend that assigns a distinct arbitrary symbol to each number in our game. For instance, \emph{ka} stands for 4 and \emph{ru} for 8. We can now ask what $A$ does to a red card labelled \emph{ka}. The answer is a red card labelled \emph{ru}. We have changed the representation of the numbers, but not the relationship between them. If the prediction survives this change, we have an observation relevant to \emph{abstraction}. We need not decide whether the machine translates the symbols back into numbers or has some more abstract internal representation of the relationship.
+
+Let us give the machine another operation, $B$, which adds three and leaves the colour unchanged. Again, we show it examples, such as $(\bluecard{2})\xrightarrow{B}(\bluecard{5})$ and $(\redcard{4})\xrightarrow{B}(\redcard{7})$. Once it can predict the individual operations, we can ask what happens if we apply $A$ and then $B$ to a card numbered 5:
+\[
+5\xrightarrow{A}10\xrightarrow{B}13.
+\]
+This is a simple question about \emph{composition}. Knowing the two operations individually does not guarantee that the machine can use them together. Now ask how to turn a card numbered 5 into one numbered 13 using each operation once, without specifying the order. We are no longer just asking for the consequence of a prescribed operation; we are asking the machine to select how to use the available relationships.
+
+These are illustrations for the reader, not the actual experimental datasets. In a real experiment we would choose a known family of possible rules, randomize the relationships, and control for shortcuts and prior familiarity. Infinitely many functions agree with a few multiplication examples. The point is to construct a problem in which the particular relationship we wish to investigate can be distinguished from other explanations for a correct answer.
+
+Notice how much we can ask of a machine without changing the game very much. I do not know whether the abilities we have just described develop in that order, nor do I regard them as an exhaustive list. They may develop together, or quite differently in different machines. That is precisely what I would like to investigate rather than assume.
+
+\subsection{The experiment is in the choice of distribution}
+Ordinarily, when we evaluate a prediction machine, we draw another collection of observations from the source we would like it to predict. This is an entirely sensible thing to do if our aim is to obtain a good predictor. But if we want to understand what a machine has learned, the choice of what to ask becomes rather important.
+
+Return to our card game. We could construct a collection of questions about associations we have supplied, and another about new consequences of the demonstrated relationship. Both collections can be scored in bits. Their relationship to the information available to the machine is what makes them different. By constructing the collections deliberately, we can ask questions about particular predictive abilities rather than simply ask whether prediction has improved.
+
+Let $M_K$ be a learning machine at training checkpoint $K$, $C$ the context available to the machine, and $Y$ the correct
+outcome we wish it to predict. For an evaluation distribution $Q$, we measure
+\[
+L_Q(M_K)=
+\mathbb{E}_{(C,Y)\sim Q}
+\left[-\log_2 \Pr(Y\mid C, M_K)\right].
+\]
+This is the expected description length of the correct outcomes under the predictions of the machine. The measuring
+instrument remains the same throughout our investigation. What we are free to choose is the distribution $Q$,
+which determines what aspect of the machine's predictive capabilities we investigate.
+
+Suppose we make two versions of the game. In one we supply a relationship that helps answer the question. In the other we provide a matched control, with comparable symbols and presentation but without the informative relationship. The difference between their coding costs measures the benefit of the evidence:
+\begin{equation}
+ G(K)=L_{Q_{\mathrm{control}}}(M_K)-L_{Q_{\mathrm{evidence}}}(M_K).
+ \label{eq:gain}
+\end{equation}
+We could also change the relationship itself and see whether the answer changes accordingly. This is a stronger test than simply asking whether the machine predicts the original answer. It helps us distinguish the use of the relationship from the use of incidental features of the question. We retain both absolute costs: a growing difference can arise because the control gets worse, rather than because the informative prediction gets better.
+
+The essential idea is to reverse-engineer the \emph{predictive problem}, not the computational machine. In a world of our own construction we know what information was supplied, what was withheld and what follows from it. We can therefore challenge our interpretation of a prediction without claiming to know the internal mechanism that produced it. The same approach can be applied to the structure of the predictions themselves.
+
+\subsection{Three questions hidden inside an answer}
+Let us change the card game slightly. In this version there are just eight possible cards: red and blue, each numbered 2, 4, 6 or 8. Suppose that the information we have supplied leads us to expect the red card numbered 8. Imagine two machines trying to predict this card.
+
+The first assigns all its probability to red cards, but distributes it equally among the four. It has identified the correct colour, but is no better than a random guess at the number. The second assigns all its probability to cards numbered 8, favouring the blue one over the red one. It is quite certain about the number, but tends to predict the wrong colour.
+
+\begin{center}
+\small
+\setlength{\tabcolsep}{6pt}
+\begin{tabular}{@{}lrrrrrrrr@{}}
+\toprule
+& \multicolumn{4}{c}{\textcolor{cardred}{Red cards}} & \multicolumn{4}{c}{\textcolor{cardblue}{Blue cards}}\\
+\cmidrule(lr){2-5}\cmidrule(lr){6-9}
+& 2 & 4 & 6 & \textbf{8} & 2 & 4 & 6 & 8\\
+\midrule
+Machine 1 & 25\% & 25\% & 25\% & \textbf{25\%} & 0 & 0 & 0 & 0\\
+Machine 2 & 0 & 0 & 0 & \textbf{25\%} & 0 & 0 & 0 & 75\%\\
+\bottomrule
+\end{tabular}
+\end{center}
+Both machines assign exactly the same probability to the correct card, so both need two bits to describe it. Yet we would hardly say that they are making the same kind of prediction. For the first machine, the difficulty lies entirely in choosing among the red cards. The second has no difficulty choosing among them, conditional on predicting red; its difficulty lies in identifying the relevant colour.
+
+There is an even simpler question that we might ask of a language model. Has it learned to predict a card at all? It is free to assign probability to thousands of other outputs. If training causes it to double the probability it assigns to the eight cards while preserving their relative probabilities, the cost of predicting the correct card falls by one bit. It has become a better predictor without becoming any better at choosing between the cards.
+
+The structure of this little game gives us three natural distinctions. We can measure \emph{validity}, the probability assigned to outcomes permitted by the game; \emph{relevance}, the probability assigned to the appropriate class among the valid outcomes; and \emph{discrimination}, the probability assigned to the correct member of that class. Let $V$ be the set of valid outcomes, $R\subseteq V$ the relevant class and $y^*\in R$ the correct outcome. The predictive description length decomposes exactly:
+\begin{equation}
+\begin{aligned}
+-\log_2 p_M(y^*\mid C)={}&\underbrace{-\log_2 p_M(V\mid C)}_{\text{validity cost}}\\
+&+\underbrace{[-\log_2 p_M(R\mid V,C)]}_{\text{relevance cost}}\\
+&+\underbrace{[-\log_2 p_M(y^*\mid R,C)]}_{\text{discrimination cost}}.
+\end{aligned}
+\label{eq:split}
+\end{equation}
+This is the probability chain rule applied to nested sets of outcomes. It assumes the conditioning events have positive probability. If we normalize among valid candidates at the outset, we lose the validity cost from our measurement. Where the problem has no further meaningful class distinction, we need only the validity and discrimination terms (take $R=V$).
+
+These distinctions have precedents in studies of learning from demonstrations. Min et al.~\cite{min} found that much of the benefit of examples could survive randomizing their labels. The examples still showed which labels were possible, what the inputs looked like and how an answer was written. Yoo et al.~\cite{yoo} showed that sensitivity to the correct pairings varied with the prompt and model. Pan et al.~\cite{pan} used controlled demonstrations to distinguish recognizing a familiar task from learning an unfamiliar input--label mapping. Closest to the card example, Long et al.~\cite[Sec.~3.2]{long} followed individual generated answers before and after demonstrations. They attributed changes in classification accuracy to answers entering or leaving the label space, taking the expected form, or switching between wrong and right labels within that form.
+
+Here we ask how the probability of an outcome changes even when the machine gives the same answer. What counts as a useful intermediate set depends on the question. Red and blue cards share an answer format. Once the evidence points to red, the red cards form the relevant set, and we can measure separately the probability of red and the probability of 8 given red. We can make the same measurements after changing the evidence and again at a later checkpoint.
+
+We can now design yet another experiment. Suppose one part of the evidence determines the colour, and another determines the number. Change only the evidence for the colour: does the prediction shift to the other class? Change only the evidence for the number: does the machine favour the new member within the class? These are two different ways of interrogating the machine, suggested by the same little game. Neither is meant to be a universal property of intelligence.
+
+\subsection{The investigator constructs the lens}
+What I find remarkable about these examples is that we have not had to invent a new measuring instrument for each question. We measure predictive description length throughout. What changes is the construction of the evaluation distribution. In some experiments we compare the predictive costs under different informational conditions; in others we exploit the known structure of the outcomes to decompose the cost itself. We need not assume that all the abilities we might wish to investigate are independent or additive.
+
+The card game merely illustrates how to construct such lenses. Investigators interested in mathematical reasoning, language acquisition or scientific knowledge can devise their own questions and distributions using the same methodology. The art is in designing problems that allow us to say something meaningful about the predictions.
+
+Readers can try this directly. After following the installation instructions in the \href{https://github.com/sigmapointlabs/learning-lenses}{Learning Lenses repository}, these two commands run a small pretrained model on a CPU and open one of its predictions:
+\begin{verbatim}
+learning-lenses run EleutherAI/pythia-14m
+learning-lenses inspect
+\end{verbatim}
+The example asks where a ball is today. We can read the sentences the model saw, see which location is correct, and inspect the probabilities it assigned to each of the four locations. Inspecting \texttt{--condition direct\_control} shows the matched question in which the statement about today's location refers to a different object. Readers can substitute their own causal model or local checkpoint if it supplies probabilities for candidate answers.
+
+What can these instruments tell us about an actual learning machine?
+
+\section{Investigating actual learning machines}
+
+We wanted to find out whether these ideas would help us investigate much more complex machines than the little games we had imagined. We chose Pythia and OLMo, two independently developed families of language models for which successive snapshots of their training are publicly available. By presenting a machine with the same problems at different points in its training, we can observe how its predictive behaviour changes.
+
+Let us begin with the simplest distinction from the card game: between learning what constitutes a valid outcome and learning which outcome follows from the information we have supplied.
+
+\subsection{What has the machine become better at?}
+Imagine we give a machine a description of a small world:
+\begin{quote}
+John holds the book. Mary holds the key. John is in the garden. Mary is in the kitchen.
+
+Where is the book?
+\end{quote}
+The machine needs to accomplish two rather different things. Its prediction should be a location, but which location is correct depends on connecting the person holding the book to that person's whereabouts. We can construct worlds in which neither relationship alone tells us where the book is, yet the two together determine its location exactly.
+
+Problems of this kind are not new. BABILong \cite{babilong} provides synthetic reasoning tasks, and the EleutherAI Language Model Evaluation Harness \cite{harness} gives us reproducible ways of evaluating them. We were curious whether we could take a problem of this kind and learn something from it that a conventional evaluation would not tell us. We therefore evaluated the established tasks \cite{harnesspin} alongside a deliberately simplified version with four possible locations, using the same underlying worlds in natural-language and symbolic renderings. In the simplified experiment we could independently control the two relationships and knew which location was correct in every world.
+
+We gave OLMo 2--1B the same 96 natural-language questions at 4k and 16k pretraining updates, with both relationships supplied. Each prompt ended just before the location name, and each of the four names was a single token. We took the model's most probable next token from its entire vocabulary as its answer. This first choice was the correct location on 12 of the 96 questions at each checkpoint. Guessing uniformly among four locations would succeed 25\% of the time. How often was the model's first choice even one of those four?
+
+\begin{center}
+\begin{tabular}{@{}lrr@{}}
+\toprule
+ & 4k updates & 16k updates \\
+\midrule
+First choice was the correct location & 12/96 (12.5\%) & 12/96 (12.5\%) \\
+First choice was one of the four locations & 45/96 (46.9\%) & 49/96 (51.0\%) \\
+Correct when the first choice was a location & 12/45 (26.7\%) & 12/49 (24.5\%) \\
+Correct when choosing only among the four locations & 23/96 (24.0\%) & 22/96 (22.9\%) \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+The third row asks how often the model was right on the occasions it produced a location. The last asks which location it ranked first on \emph{every} question. The four-way scores are close to the uniform reference at both checkpoints. Meanwhile, the average description length of the correct location fell by 0.850 bits per answer.
+
+To appreciate the magnitude of this change, recall that saving one bit corresponds to doubling predictive probability. More generally, a reduction of $\Delta L$ bits in mean coding length corresponds to multiplying the geometric mean probability assigned to the correct answers by $2^{\Delta L}$. In this case the factor is $2^{0.850}\simeq1.80$. On the same set of questions the predictor had become substantially more confident in the correct outcomes, without answering a greater fraction correctly.
+
+Following the output transitions, as Long et al.~\cite{long} did for demonstrations, shows what the identical accuracy figures conceal. Here the comparison is across checkpoints. Only one question was answered correctly both times. Of the eleven newly correct answers, four had previously been outside the location set and seven had been wrong locations. Of the eleven previously correct answers that were lost, five moved outside the set and six became wrong locations. Crossing the boundary of the label set therefore cost one correct answer on balance. Switching between valid locations gained one. Every emitted token was a single word. None was a differently formatted version of a permitted label, so the format contribution was zero here.
+
+What had it become better at? We are back to the distinction we encountered in our card game. Here the four possible locations constitute the valid outcomes, and we need not introduce another class of answers between the set of locations and the correct one. We use just the validity and discrimination terms of equation~\eqref{eq:split}. Almost the entire measured improvement came from assigning more probability to the four valid locations. We found no resolved improvement in distinguishing the correct location among them (Figure~\ref{fig:s4}). The little example in Chapter~1 is something we can actually observe in a learning machine.
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=.95\linewidth]{figures/s4_diagnostic.pdf}
+\caption{The same natural-language location problems at OLMo 2--1B checkpoints 4k and 16k. Only one question was answered correctly both times. Positive values indicate reduced coding cost. The total improvement has a paired 95\% interval of $[0.331,1.393]$ bits; discrimination, $[-0.264,0.292]$. The validity gain was 0.843 bits, with a paired interval of $[0.443,1.237]$. The components sum to the total up to rounding.}
+\label{fig:s4}
+\end{figure}
+
+We can take this experiment further by changing who holds an object or where a person is located and asking whether the prediction follows the change. Neither Pythia nor OLMo passed our registered tests for faithful use of both relationships at the 32k checkpoint, in either rendering. That does not invalidate their performance on BABILong's original tasks; the problems are different. Even when the effects of two sources of evidence are not simply additive, we cannot conclude that the machine combines the relationships correctly. In OLMo's symbolic task, for instance, the measured interaction was positive, yet supplying both relationships actually worsened the prediction on average and all four counterfactual checks failed.
+
+The output transitions tell us which individual answers the machine gained and lost. The probability measurements answer a further question about all 96 predictions. Taken together, the four permissible locations became more probable, while the cost of choosing the correct location given those four barely changed.
+
+\FloatBarrier
+\subsection{Watching the predictive abilities develop}
+Once we have instruments of this kind, it is natural to ask how their measurements evolve over the course of learning. Earlier studies give us reason to look beneath an improving language-model loss. Dahiya and Blondin~\cite{dahiya} found that Pythia preferred the wrong name in an indirect-object task during an interval when its language-model loss fell. They traced part of the effect to attention heads that copied the repeated name. Li et al.~\cite{li} followed the internal representations of Pythia and OLMo through an initial contraction, an expansion and a later compression during pretraining. Our question concerns a quantity accessible from the predictions themselves. As training proceeds, how does the response to one piece of evidence change relative to the response to another? In Figure~\ref{fig:trajectory}, the held-out language loss of Pythia-1B \cite{pythia} follows a familiar, broadly decreasing curve. Now look at what happens when we ask the machine two more specific questions.
+
+Recall the difference between asking for the result of an operation on a card we have already seen and asking for its result on a new card. In our retention experiment we supply an association in context. In the generalization experiment we withhold a combination that follows from a demonstrated relationship. Here we use randomized symbolic worlds rather than familiar arithmetic rules. We evaluate the same fixed worlds at each training checkpoint and compare the informative prompts with their matched controls. During one interval the machine becomes worse at predicting the supplied association, but better at predicting the withheld combination. The evidence gains move in opposing directions, and the absolute costs of the informative predictions corroborate the changes. The ordinary loss decreases over that interval. It does not resolve either of these developments.
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=.96\linewidth]{figures/pythia_trajectory.pdf}
+\caption{Pythia-1B on fixed evaluation distributions. At 8k--16k updates (shaded), ordinary loss falls by 0.220 bits per native token, factual retention loss rises from 2.328 to 2.679 bits, and factual generalization loss falls from 2.403 to 2.285 bits per transformed token. The difference between the changes in matched gains is 1.118 bits (simultaneous 95\% band $[0.826,1.411]$; all twelve worlds agree in direction). The later matched control losses are shown because a gain can grow when a control deteriorates. Early checkpoints before 1k are omitted from the targeted-loss panel for readability.}
+\label{fig:trajectory}
+\end{figure}
+
+Remember the two machines that assigned the same probability to the red card numbered 8 for quite different reasons. We wondered whether a machine's response to information identifying a relevant class of answers might develop differently from its response to information distinguishing the members of that class. So we designed another lens. In randomized symbolic worlds, we independently reverse the evidence identifying the relevant class or the evidence identifying its correct member. We measure how much the corresponding predictions shift, asking in both directions whether the old outcome loses and the new one gains probability under the relevant conditioning. These are controlled informational responses, not simply the absolute validity, relevance or discrimination costs. Can we observe different developmental responses in more than one machine?
+
+Both Pythia and OLMo \cite{olmo} exhibit intervals in which their responses to these two kinds of information change differently (Figure~\ref{fig:families}). The details differ between machines, and the timing varies even among independently trained models of the same family. Not every contrast passed our registered tests. We have evidence that we can resolve different developmental responses, but no evidence for a universal developmental schedule. That is an important distinction: we would like the instruments to reveal what is happening, not impose an order on it.
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\linewidth]{figures/cross_family.pdf}
+\caption{Mean responses to independently reversing class and member information. The shaded intervals mark registered differential responses: Pythia-1B at 16k--32k (0.725 bits, simultaneous 95\% band $[0.343,1.107]$); OLMo 2--1B at 4k--8k (0.805, $[0.306,1.303]$) and 8k--16k (0.794, $[0.296,1.292]$). The original Pythia result also replicates on fresh worlds. In OLMo the smaller component change in each interval is not individually resolved. The curves use the initial Pythia and fresh OLMo panels; steps are model-specific, not equal elapsed training time.}
+\label{fig:families}
+\end{figure}
+
+\FloatBarrier
+\subsection{When the same problem looks different}
+There is a qualification to these observations which I find at least as interesting as the observations themselves. In our card game, replacing numbers by arbitrary symbols led us to a question about abstraction: would the same predictive relationship survive a change of representation? What happens if we merely change the presentation of our own experimental problems?
+
+We repeated the Pythia-1B experiments on paired worlds, moving the operation ahead of the two input symbols and changing the punctuation. The relationships, questions and correct outcomes were kept the same. The original presentation reproduced both of our developmental contrasts on fresh worlds. Under the alternate presentation, both contrasts failed (Figure~\ref{fig:format}).
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=.87\linewidth]{figures/format_sensitivity.pdf}
+\caption{The same worlds and checkpoints under two presentations. Differences in adjacent gain changes, with simultaneous 95\% bands. Both original contrasts pass and both alternate contrasts fail; the paired format effects exclude zero. The alternate class-reversal probe also fails terminal qualification. Operation position and punctuation changed together, so their separate effects are not identified.}
+\label{fig:format}
+\end{figure}
+
+What does that tell us? We cannot yet say whether the alternate format prevents the machine from accessing an otherwise useful relationship, whether it changes the nature of the task for the machine, or whether our measuring instrument is simply inadequate in that representation. Perhaps the ability to make use of the same information in different representations is itself something worth measuring. But first we need to establish that our instruments work in those representations. The fact that an observation repeats across model families does not guarantee that it repeats across ways of presenting the problem.
+
+\FloatBarrier
+\subsection{An invitation to investigate}
+Controlled behavioural evaluation has a substantial tradition, including CheckList and Contrast Sets~\cite{checklist,contrast}. The EleutherAI harness already scores likelihoods at published checkpoints. With \texttt{learning-lenses} the investigator chooses the problems, the possible answers and the evidence to change. The saved probabilities let another reader examine the same prediction and try a different control.
+
+The location study took about seven minutes of synchronized GPU measurement. Its purpose here is to show what one can ask with this instrument. Our first forecasting comparison found no consistent benefit from the added probes, and the change of presentation showed how easily an apparent finding can disappear. I would like readers to run the suite on a machine that interests them, look at a question it got right or wrong, and decide what change to the evidence would tell them something about how it answered. Whether they offer an advantage over other diagnostics at the same cost remains open.
+
+\begin{thebibliography}{99}
+\small
+\setlength{\itemsep}{0pt}
+\bibitem{rissanen78} J. Rissanen. Modeling by shortest data description. \emph{Automatica}, 14(5):465--471, 1978.
+\bibitem{deletang} G. Del\'etang et al. Language modeling is compression. \emph{ICLR}, 2024. \href{https://arxiv.org/abs/2309.10668}{arXiv:2309.10668}.
+\bibitem{harness} EleutherAI. Language Model Evaluation Harness. \href{https://github.com/EleutherAI/lm-evaluation-harness}{Software repository and documentation}.
+\bibitem{checklist} M. T. Ribeiro, T. Wu, C. Guestrin, S. Singh. Beyond accuracy: Behavioral testing of NLP models with CheckList. \emph{ACL}, 2020. \href{https://aclanthology.org/2020.acl-main.442/}{ACL Anthology}.
+\bibitem{contrast} M. Gardner et al. Evaluating models' local decision boundaries via contrast sets. \emph{Findings of EMNLP}, 2020. \href{https://aclanthology.org/2020.findings-emnlp.117/}{ACL Anthology}.
+\bibitem{min} S. Min et al. Rethinking the role of demonstrations: What makes in-context learning work? \emph{EMNLP}, 2022. \href{https://aclanthology.org/2022.emnlp-main.759/}{ACL Anthology}.
+\bibitem{yoo} K. M. Yoo et al. Ground-truth labels matter: A deeper look into input-label demonstrations. \emph{EMNLP}, 2022. \href{https://aclanthology.org/2022.emnlp-main.155/}{ACL Anthology}.
+\bibitem{pan} J. Pan, T. Gao, H. Chen, D. Chen. What in-context learning ``learns'' in-context: Disentangling task recognition and task learning. \emph{Findings of ACL}, 2023. \href{https://aclanthology.org/2023.findings-acl.527/}{ACL Anthology}.
+\bibitem{long} Q. Long, Y. Wu, W. Wang, S. J. Pan. Does in-context learning really learn? Rethinking how large language models respond and solve tasks via in-context learning. \emph{COLM}, 2024. \href{https://openreview.net/forum?id=i2oJjC0ESQ}{OpenReview}.
+\bibitem{dahiya} T. Dahiya, C. Blondin. Copying before suppression: What drives a below-chance dip during language model training? \emph{Findings of EMNLP}, 2026. \href{https://aclanthology.org/2026.findings-emnlp.2052/}{ACL Anthology}.
+\bibitem{li} M. Li et al. Tracing the representation geometry of language models from pretraining to post-training. \emph{NeurIPS}, 2025. \href{https://proceedings.neurips.cc/paper_files/paper/2025/hash/4eac651e6c06d6b374332cd14ab50f55-Abstract-Conference.html}{Proceedings}.
+\bibitem{babilong} Y. Kuratov et al. BABILong: Testing the limits of LLMs with long context reasoning-in-a-haystack. \emph{NeurIPS}, 2024. \href{https://arxiv.org/abs/2406.10149}{arXiv:2406.10149}.
+\bibitem{harnesspin} EleutherAI. BABILong task specification, commit \texttt{ccfa4ad1cdd3}. \href{https://github.com/EleutherAI/lm-evaluation-harness/tree/ccfa4ad1cdd3580d78c49967817115fb14144b50/lm_eval/tasks/babilong}{Pinned implementation}.
+\bibitem{pythia} S. Biderman et al. Pythia: A suite for analyzing large language models across training and scaling. \emph{ICML}, 2023. \href{https://arxiv.org/abs/2304.01373}{arXiv:2304.01373}.
+\bibitem{olmo} AI2. OLMo 2--1B early-training rerun. \href{https://huggingface.co/allenai/OLMo-2-0425-1B-early-training}{Published checkpoint release}.
+\end{thebibliography}
+\end{document}
