@@ -8,7 +8,6 @@ import numpy as np
 import matplotlib
 matplotlib.use('Agg')
 import matplotlib.pyplot as plt
-from matplotlib.lines import Line2D
 
 ROOT=Path(__file__).resolve().parent
 D=json.loads((ROOT/'data/summary.json').read_text())
@@ -20,8 +19,8 @@ def save(fig,name):
     fig.savefig(OUT/(name+'.pdf'),bbox_inches='tight',pad_inches=.09,metadata={'Creator':'learning-lenses circulation summary plots','CreationDate':None,'ModDate':None})
     plt.close(fig)
 
-def panel(ax,t):
-    ax.set_title(t,loc='left',pad=8)
+def panel(ax,t,pad=8):
+    ax.set_title(t,loc='left',pad=pad)
     ax.grid(axis='y',color=LIGHT,lw=.65)
     ax.set_axisbelow(True)
 
@@ -58,20 +57,24 @@ save(fig,'s4_diagnostic')
 # axis keeps the opposing factual changes easy to see; the early ordinary curve
 # is retained in the data. Matched controls are shown, not just their difference.
 p=D['pythia_original']; x=np.arange(len(p['steps']))
-fig,axs=plt.subplots(2,1,figsize=(6.8,4.8),sharex=True,gridspec_kw={'height_ratios':[1,1.35]}); fig.subplots_adjust(left=.12,right=.98,top=.91,bottom=.15,hspace=.45)
+fig,axs=plt.subplots(2,1,figsize=(6.8,4.8),sharex=True,gridspec_kw={'height_ratios':[1,1.35]}); fig.subplots_adjust(left=.12,right=.98,top=.91,bottom=.15,hspace=.78)
 for ax in axs:
     ax.axvspan(3.94,5.06,color='#dbe7f0',alpha=.65,zorder=0)
     steps_axis(ax,p['steps']); ax.tick_params(axis='x',length=3)
 ax=axs[0]; panel(ax,'A   Ordinary held-out language loss'); ax.plot(x,p['ordinary'],'o-',color=GRAY,lw=1.7,ms=4); ax.set_ylabel('Bits / native token'); ax.set_ylim(3.5,16.7)
-ax=axs[1]; panel(ax,'B   Predicting supplied versus withheld associations');
-for key,col,lab in [('ret',BLUE,'Retention'),('gen',ORANGE,'Generalization')]:
-    ax.plot(x[2:],p[key+'_factual'][2:],'o-',color=col,lw=1.8,ms=4,label=lab)
-    ax.plot(x[2:],p[key+'_control'][2:],'o--',color=col,alpha=.48,lw=1.05,ms=2.8)
+ax=axs[1]
+panel(ax, 'B   Predicting supplied versus withheld associations', pad=32)
+for key, color, evidence, control in [
+    ('ret', BLUE, 'Recall · exact example shown', 'Control · same answer, different example'),
+    ('gen', ORANGE, 'Generalization · rule shown on other inputs', 'Control · input symbols rearranged'),
+]:
+    ax.plot(x[2:], p[key+'_factual'][2:], 'o-', color=color, lw=1.8, ms=4, label=evidence)
+    ax.plot(x[2:], p[key+'_control'][2:], 'o--', color=color, alpha=.68, lw=1.05, ms=2.8, label=control)
 ax.set_ylim(1.2,5.65); ax.set_ylabel('Bits / target token')
 ax.set_xlabel('Sampled checkpoints (training steps, equal display spacing)')
-handles=[Line2D([0],[0],color=BLUE,lw=1.8,label='Retention'),Line2D([0],[0],color=ORANGE,lw=1.8,label='Generalization'),Line2D([0],[0],color=GRAY,lw=1.7,label='Informative'),Line2D([0],[0],color=GRAY,lw=1.1,ls='--',label='Control')]
-ax.legend(handles=handles,loc='upper left',frameon=False,ncol=2,fontsize=8,columnspacing=1.1,handlelength=2.2)
-ax.annotate('Recall worsens',xy=(5,2.679),xytext=(5.48,3.43),arrowprops=dict(arrowstyle='-',color=BLUE,lw=.8),fontsize=8,color=BLUE)
+ax.legend(loc='lower left', bbox_to_anchor=(0, 1.01, 1, .2), mode='expand', borderaxespad=0,
+          frameon=False, ncol=2, fontsize=8, handlelength=1.8)
+ax.annotate('Recall worsens',xy=(5,2.679),xytext=(5.50,3.12),arrowprops=dict(arrowstyle='-',color=BLUE,lw=.8),fontsize=8,color=BLUE)
 ax.annotate('Generalization improves',xy=(5,2.285),xytext=(3.8,1.51),arrowprops=dict(arrowstyle='-',color=ORANGE,lw=.8),fontsize=8,color=ORANGE)
 save(fig,'pythia_trajectory')
 
